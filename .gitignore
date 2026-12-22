@@ -1,0 +1,13 @@
+bin/
+obj/
+artifacts/
+dist/
+TestResults/
+*.user
+.vs/
+__pycache__/
+# Never: private keys and their passphrases (they live outside the repository).
+*.key
+*.pfx
+*.p12
+*.dpapi

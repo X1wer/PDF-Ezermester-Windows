@@ -1,0 +1,146 @@
+<!-- SPDX-FileCopyrightText: 2026 PDF Ezermester contributors -->
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<!-- The edit tool: the page in the middle, the things put on it can be dragged; the buttons on the right. -->
+<UserControl x:Class="PdfEzermester.App.Views.EditorView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:l="clr-namespace:PdfEzermester.App.Localization"
+             xmlns:v="clr-namespace:PdfEzermester.App.Views"
+             Focusable="True" FocusVisualStyle="{x:Null}">
+  <Grid>
+    <!-- Before a PDF is chosen -->
+    <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False"
+                  Visibility="{Binding HasDoc, Converter={StaticResource HiddenWhen}}">
+      <StackPanel Margin="28,20,28,32" MaxWidth="1000">
+        <ContentControl Content="{Binding}" ContentTemplate="{DynamicResource ToolIntro}" Focusable="False" />
+      </StackPanel>
+    </ScrollViewer>
+
+    <!-- With a PDF -->
+    <Grid Visibility="{Binding HasDoc, Converter={StaticResource VisibleWhen}}">
+      <Grid.ColumnDefinitions>
+        <ColumnDefinition Width="2*" MinWidth="220" />
+        <ColumnDefinition Width="*" MinWidth="200" MaxWidth="380" />
+      </Grid.ColumnDefinitions>
+
+      <DockPanel Background="{DynamicResource PePageAreaBrush}">
+        <Border DockPanel.Dock="Top" Background="{DynamicResource PeWindowBrush}" Padding="12,8">
+          <DockPanel>
+            <Button DockPanel.Dock="Left" Style="{StaticResource SecondaryButton}" Command="{Binding PreviousCommand}" Margin="0" MinWidth="64"
+                    ToolTip="{l:T Page_Previous}" AutomationProperties.Name="{l:T Page_Previous}">
+              <TextBlock Style="{StaticResource Glyph}" Text="&#xE76B;" FontSize="22" />
+            </Button>
+            <Button DockPanel.Dock="Right" Style="{StaticResource SecondaryButton}" Command="{Binding NextCommand}" Margin="0" MinWidth="64"
+                    ToolTip="{l:T Page_Next}" AutomationProperties.Name="{l:T Page_Next}">
+              <TextBlock Style="{StaticResource Glyph}" Text="&#xE76C;" FontSize="22" />
+            </Button>
+            <TextBlock Text="{Binding PageText}" FontSize="22" FontWeight="Bold" HorizontalAlignment="Center" VerticalAlignment="Center" />
+          </DockPanel>
+        </Border>
+        <!-- The page: its size is set in code to fit the space, keeping the page's shape. -->
+        <Grid x:Name="PageSpace" Margin="16" SizeChanged="OnPageSpaceChanged" Background="Transparent" MouseLeftButtonDown="OnEmptyClick">
+          <Grid x:Name="PageFrame" HorizontalAlignment="Center" VerticalAlignment="Center" Background="White">
+            <Image Source="{Binding PageImage}" Stretch="Fill" IsHitTestVisible="False" />
+            <Canvas x:Name="Layer" ClipToBounds="True" Background="Transparent" MouseLeftButtonDown="OnEmptyClick" />
+          </Grid>
+        </Grid>
+      </DockPanel>
+
+      <!-- Buttons -->
+      <Border Grid.Column="1" Background="{DynamicResource PeWindowBrush}" BorderBrush="{DynamicResource PeSoftBorderBrush}" BorderThickness="2,0,0,0">
+        <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False">
+          <StackPanel Margin="16,14,16,20">
+            <Button Style="{StaticResource SecondaryButton}" Command="{Binding PickCommand}" HorizontalAlignment="Stretch" Margin="0,0,0,14">
+              <TextBlock Text="{Binding PickText}" TextWrapping="Wrap" />
+            </Button>
+            <TextBlock Style="{StaticResource Body}" Text="{l:T Edit_AddHint}" FontWeight="SemiBold" Margin="0,0,0,8" />
+            <UniformGrid Columns="2">
+              <Button Style="{StaticResource SecondaryButton}" Command="{Binding AddTextCommand}" Margin="0,0,8,8" MinHeight="64">
+                <StackPanel>
+                  <TextBlock Style="{StaticResource Glyph}" Text="&#xE8D2;" FontSize="22" HorizontalAlignment="Center" />
+                  <TextBlock Text="{l:T Edit_AddText}" HorizontalAlignment="Center" />
+                </StackPanel>
+              </Button>
+              <Button Style="{StaticResource SecondaryButton}" Command="{Binding AddPictureCommand}" Margin="0,0,0,8" MinHeight="64">
+                <StackPanel>
+                  <TextBlock Style="{StaticResource Glyph}" Text="&#xEB9F;" FontSize="22" HorizontalAlignment="Center" />
+                  <TextBlock Text="{l:T Edit_AddPicture}" HorizontalAlignment="Center" />
+                </StackPanel>
+              </Button>
+              <Button Style="{StaticResource SecondaryButton}" Command="{Binding AddSignatureCommand}" Margin="0,0,8,8" MinHeight="64">
+                <StackPanel>
+                  <TextBlock Style="{StaticResource Glyph}" Text="&#xEE56;" FontSize="22" HorizontalAlignment="Center" />
+                  <TextBlock Text="{l:T Edit_AddSignature}" HorizontalAlignment="Center" />
+                </StackPanel>
+              </Button>
+              <Button Style="{StaticResource SecondaryButton}" Command="{Binding AddCoverCommand}" Margin="0,0,0,8" MinHeight="64">
+                <StackPanel>
+                  <TextBlock Style="{StaticResource Glyph}" Text="&#xE71A;" FontSize="22" HorizontalAlignment="Center" />
+                  <TextBlock Text="{l:T Edit_AddCover}" HorizontalAlignment="Center" />
+                </StackPanel>
+              </Button>
+            </UniformGrid>
+
+            <StackPanel Visibility="{Binding HasSelection, Converter={StaticResource VisibleWhen}}" Margin="0,12,0,0">
+              <Rectangle Height="2" Fill="{DynamicResource PeSoftBorderBrush}" Margin="0,0,0,12" />
+              <UniformGrid Columns="2">
+                <Button Style="{StaticResource SecondaryButton}" Command="{Binding SmallerCommand}" Margin="0,0,8,8">
+                  <TextBlock Text="{l:T Edit_Smaller}" />
+                </Button>
+                <Button Style="{StaticResource SecondaryButton}" Command="{Binding BiggerCommand}" Margin="0,0,0,8">
+                  <TextBlock Text="{l:T Edit_Bigger}" />
+                </Button>
+              </UniformGrid>
+              <StackPanel Visibility="{Binding SelectedIsText, Converter={StaticResource VisibleWhen}}">
+                <Button Style="{StaticResource SecondaryButton}" Command="{Binding ChangeTextCommand}" Margin="0,0,0,8" HorizontalAlignment="Stretch">
+                  <StackPanel Orientation="Horizontal">
+                    <TextBlock Style="{StaticResource Glyph}" Text="&#xE70F;" FontSize="18" Margin="0,0,10,0" />
+                    <TextBlock Text="{l:T Edit_ChangeText}" />
+                  </StackPanel>
+                </Button>
+                <Button Style="{StaticResource SecondaryButton}" Command="{Binding BoldCommand}" Margin="0,0,0,8" HorizontalAlignment="Stretch">
+                  <TextBlock Text="{l:T Text_Bold}" FontWeight="Bold" />
+                </Button>
+                <TextBlock Text="{l:T Text_Color}" Margin="0,4,0,6" />
+                <UniformGrid Columns="3">
+                  <Button Style="{StaticResource SecondaryButton}" Command="{Binding TextColorCommand}" Margin="0,0,6,8" Padding="4"
+                          AutomationProperties.Name="{l:T Color_Black}">
+                    <Button.CommandParameter>
+                      <x:Static Member="v:EditorView.Black" />
+                    </Button.CommandParameter>
+                    <TextBlock Text="{l:T Color_Black}" Foreground="#FF000000" FontWeight="Bold" FontSize="16" />
+                  </Button>
+                  <Button Style="{StaticResource SecondaryButton}" Command="{Binding TextColorCommand}" Margin="0,0,6,8" Padding="4"
+                          AutomationProperties.Name="{l:T Color_Blue}">
+                    <Button.CommandParameter>
+                      <x:Static Member="v:EditorView.Blue" />
+                    </Button.CommandParameter>
+                    <TextBlock Text="{l:T Color_Blue}" Foreground="#FF1E3A8A" FontWeight="Bold" FontSize="16" />
+                  </Button>
+                  <Button Style="{StaticResource SecondaryButton}" Command="{Binding TextColorCommand}" Margin="0,0,0,8" Padding="4"
+                          AutomationProperties.Name="{l:T Color_Red}">
+                    <Button.CommandParameter>
+                      <x:Static Member="v:EditorView.Red" />
+                    </Button.CommandParameter>
+                    <TextBlock Text="{l:T Color_Red}" Foreground="#FFB71C1C" FontWeight="Bold" FontSize="16" />
+                  </Button>
+                </UniformGrid>
+              </StackPanel>
+              <Button Style="{StaticResource SecondaryButton}" Command="{Binding CoverColorCommand}" Margin="0,0,0,8" HorizontalAlignment="Stretch"
+                      Visibility="{Binding SelectedIsCover, Converter={StaticResource VisibleWhen}}">
+                <TextBlock Text="{Binding CoverColorText}" />
+              </Button>
+              <Button Style="{StaticResource SecondaryButton}" Command="{Binding RemoveCommand}" Margin="0,0,0,8" HorizontalAlignment="Stretch">
+                <StackPanel Orientation="Horizontal">
+                  <TextBlock Style="{StaticResource Glyph}" Text="&#xE74D;" FontSize="18" Margin="0,0,10,0" Foreground="{DynamicResource PeCriticalBrush}" />
+                  <TextBlock Text="{l:T Common_Remove}" />
+                </StackPanel>
+              </Button>
+              <TextBlock Style="{StaticResource Subtle}" Text="{l:T Edit_DragHint}" Margin="0,6,0,0" />
+            </StackPanel>
+          </StackPanel>
+        </ScrollViewer>
+      </Border>
+    </Grid>
+  </Grid>
+</UserControl>

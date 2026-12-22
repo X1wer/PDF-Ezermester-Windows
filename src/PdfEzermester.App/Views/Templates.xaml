@@ -1,0 +1,767 @@
+<!-- SPDX-FileCopyrightText: 2026 PDF Ezermester contributors -->
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<!-- The pages of the app: one DataTemplate per page or tool. -->
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:l="clr-namespace:PdfEzermester.App.Localization"
+                    xmlns:vm="clr-namespace:PdfEzermester.App.ViewModels"
+                    xmlns:t="clr-namespace:PdfEzermester.App.ViewModels.ToolPages"
+                    xmlns:v="clr-namespace:PdfEzermester.App.Views">
+
+  <!-- ===== Small parts ===== -->
+
+  <!-- A coloured format label: "PDF", "DOC", "KÉP"… -->
+  <DataTemplate x:Key="BadgeTemplate">
+    <Border Background="{Binding Converter={StaticResource BadgeBrush}}" CornerRadius="8"
+            MinWidth="{DynamicResource PeBadgeWidth}" Height="{DynamicResource PeBadgeHeight}" Padding="8,0">
+      <TextBlock Text="{Binding Converter={StaticResource BadgeText}}" Foreground="White" FontWeight="Bold"
+                 FontSize="{DynamicResource PeBadgeFontSize}" HorizontalAlignment="Center" VerticalAlignment="Center" />
+    </Border>
+  </DataTemplate>
+
+  <!-- The symbol of a tool: two labels with an arrow, or a drawn symbol. -->
+  <DataTemplate x:Key="ToolSymbol" DataType="{x:Type vm:ToolTile}">
+    <Grid>
+      <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Visibility="{Binding HasBadges, Converter={StaticResource VisibleWhen}}">
+        <ContentPresenter Content="{Binding From}" ContentTemplate="{StaticResource BadgeTemplate}" />
+        <TextBlock Text="→" FontSize="{DynamicResource PeBadgeFontSize}" FontWeight="Bold" Margin="8,0" VerticalAlignment="Center" />
+        <ContentPresenter Content="{Binding To}" ContentTemplate="{StaticResource BadgeTemplate}" />
+      </StackPanel>
+      <Border Background="{DynamicResource PeBadgeToolBrush}" CornerRadius="10" Padding="8" VerticalAlignment="Center" HorizontalAlignment="Left"
+              Visibility="{Binding HasBadges, Converter={StaticResource HiddenWhen}}">
+        <Viewbox Width="{DynamicResource PeToolGlyphSize}" Height="{DynamicResource PeToolGlyphSize}">
+          <Canvas Width="40" Height="40">
+            <Path Data="{Binding Kind, Converter={StaticResource ToolGlyph}}" Stroke="White" StrokeThickness="2.6"
+                  StrokeLineJoin="Round" StrokeStartLineCap="Round" StrokeEndLineCap="Round" />
+          </Canvas>
+        </Viewbox>
+      </Border>
+    </Grid>
+  </DataTemplate>
+
+  <!-- Explanation, limits and the "choose a file" button of every tool. -->
+  <DataTemplate x:Key="ToolIntro" DataType="{x:Type vm:ToolViewModel}">
+    <StackPanel>
+      <TextBlock Style="{StaticResource Body}" Text="{Binding Explain}" Margin="0,0,0,12" />
+      <Border Background="{DynamicResource PeCautionBackBrush}" CornerRadius="10" Padding="16,12" Margin="0,0,0,14"
+              Visibility="{Binding Limits, Converter={StaticResource VisibleWhen}}">
+        <TextBlock Style="{StaticResource Subtle}" Foreground="{DynamicResource PeTextBrush}" Text="{Binding Limits}" />
+      </Border>
+      <WrapPanel Margin="0,4,0,8">
+        <Button Style="{StaticResource SecondaryButton}" Command="{Binding PickCommand}" MinHeight="58" Padding="22,6"
+                BorderBrush="{DynamicResource PeAccentBrush}" AutomationProperties.Name="{Binding PickText}">
+          <StackPanel Orientation="Horizontal">
+            <TextBlock Style="{StaticResource Glyph}" Text="&#xE8E5;" FontSize="24" Margin="0,0,12,0" />
+            <TextBlock Text="{Binding PickText}" FontSize="20" FontWeight="SemiBold" VerticalAlignment="Center" />
+          </StackPanel>
+        </Button>
+        <TextBlock Style="{StaticResource Subtle}" Text="{l:T Drop_Hint}" VerticalAlignment="Center" Margin="4,0,0,10" />
+      </WrapPanel>
+    </StackPanel>
+  </DataTemplate>
+
+  <!-- The chosen PDF: first page, name, number of pages. -->
+  <DataTemplate x:Key="PdfCard" DataType="{x:Type vm:SinglePdfTool}">
+    <Border Style="{StaticResource Card}" Visibility="{Binding HasDoc, Converter={StaticResource VisibleWhen}}" Padding="14">
+      <DockPanel>
+        <Border DockPanel.Dock="Left" BorderBrush="{DynamicResource PeSoftBorderBrush}" BorderThickness="1" Margin="0,0,16,0" VerticalAlignment="Top">
+          <Image Source="{Binding FirstPage.Image}" Width="80" Stretch="Uniform" />
+        </Border>
+        <StackPanel VerticalAlignment="Center">
+          <TextBlock Style="{StaticResource Body}" Text="{Binding Doc.Name}" FontWeight="SemiBold" FontSize="20" />
+          <TextBlock Style="{StaticResource Subtle}" Text="{Binding PageCountText}" />
+        </StackPanel>
+      </DockPanel>
+    </Border>
+  </DataTemplate>
+
+  <!-- A page picture with its label (lists of pages). -->
+  <DataTemplate x:Key="PagePicture" DataType="{x:Type vm:PageThumb}">
+    <StackPanel MaxWidth="{DynamicResource PeThumbWidth}">
+      <Border Background="White" BorderBrush="{DynamicResource PeSoftBorderBrush}" BorderThickness="1" HorizontalAlignment="Center">
+        <Image Source="{Binding Image}" Stretch="Uniform" MaxWidth="{DynamicResource PeThumbWidth}" MaxHeight="{DynamicResource PeThumbWidth}">
+          <Image.LayoutTransform>
+            <RotateTransform Angle="{Binding Rotation}" />
+          </Image.LayoutTransform>
+        </Image>
+      </Border>
+      <TextBlock Text="{Binding Label}" FontSize="16" TextAlignment="Center" TextWrapping="Wrap" Margin="0,6,0,0" />
+    </StackPanel>
+  </DataTemplate>
+
+  <!-- ===== Home ===== -->
+
+  <DataTemplate DataType="{x:Type vm:HomeViewModel}">
+    <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False">
+      <StackPanel Margin="28,10,28,32" MaxWidth="1500">
+        <ItemsControl ItemsSource="{Binding Groups}" Focusable="False">
+          <ItemsControl.ItemTemplate>
+            <DataTemplate DataType="{x:Type vm:ToolGroupView}">
+              <StackPanel>
+                <TextBlock Style="{StaticResource Heading}" Text="{Binding Title}" FontSize="26" AutomationProperties.HeadingLevel="Level2" />
+                <ItemsControl ItemsSource="{Binding Tools}" Focusable="False">
+                  <ItemsControl.ItemsPanel>
+                    <ItemsPanelTemplate>
+                      <v:TilePanel ItemMinWidth="{DynamicResource PeTileWidth}" />
+                    </ItemsPanelTemplate>
+                  </ItemsControl.ItemsPanel>
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate DataType="{x:Type vm:ToolTile}">
+                      <Button Style="{StaticResource TileButton}" Command="{Binding Open}" CommandParameter="{Binding Kind}"
+                              AutomationProperties.Name="{Binding Title}"
+                              AutomationProperties.HelpText="{Binding Subtitle}">
+                        <DockPanel>
+                          <ContentPresenter DockPanel.Dock="Left" Content="{Binding}" ContentTemplate="{StaticResource ToolSymbol}" Margin="0,0,16,0" />
+                          <StackPanel VerticalAlignment="Center">
+                            <TextBlock Text="{Binding Title}" FontSize="22" FontWeight="Bold" TextWrapping="Wrap" />
+                            <TextBlock Text="{Binding Subtitle}" FontSize="16" Foreground="{DynamicResource PeSubtleTextBrush}" TextWrapping="Wrap" Margin="0,2,0,0" />
+                          </StackPanel>
+                        </DockPanel>
+                      </Button>
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+              </StackPanel>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+        <Border Background="{DynamicResource PeCardBrush}" CornerRadius="12" Padding="18,14" Margin="0,16,0,0" BorderBrush="{DynamicResource PeSoftBorderBrush}" BorderThickness="1">
+          <StackPanel>
+            <TextBlock Style="{StaticResource Body}" Text="{l:T App_Offline}" />
+            <TextBlock Style="{StaticResource Subtle}" Text="{l:T Home_DropHint}" Margin="0,6,0,0" />
+          </StackPanel>
+        </Border>
+      </StackPanel>
+    </ScrollViewer>
+  </DataTemplate>
+
+  <!-- ===== Tools ===== -->
+
+  <DataTemplate DataType="{x:Type t:ImagesToPdfTool}">
+    <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False">
+      <StackPanel Margin="28,20,28,32" MaxWidth="1200">
+        <ContentControl Content="{Binding}" ContentTemplate="{StaticResource ToolIntro}" Focusable="False" />
+        <StackPanel Visibility="{Binding HasItems, Converter={StaticResource VisibleWhen}}">
+          <TextBlock Style="{StaticResource Heading}" Text="{Binding OrderText}" />
+          <ItemsControl ItemsSource="{Binding Items}" Focusable="False">
+            <ItemsControl.ItemsPanel>
+              <ItemsPanelTemplate>
+                <v:TilePanel ItemMinWidth="250" />
+              </ItemsPanelTemplate>
+            </ItemsControl.ItemsPanel>
+            <ItemsControl.ItemTemplate>
+              <DataTemplate DataType="{x:Type t:ImageEntry}">
+                <Border Style="{StaticResource Card}" Margin="0" Padding="12">
+                  <StackPanel>
+                    <Border Height="190" Background="{DynamicResource PeWindowBrush}">
+                      <Image Source="{Binding Thumb}" Stretch="Uniform" MaxHeight="180" MaxWidth="226" HorizontalAlignment="Center" VerticalAlignment="Center">
+                        <Image.LayoutTransform>
+                          <RotateTransform Angle="{Binding ShownRotation}" />
+                        </Image.LayoutTransform>
+                      </Image>
+                    </Border>
+                    <TextBlock Text="{Binding Name}" FontSize="15" TextTrimming="CharacterEllipsis" Margin="0,8,0,8" ToolTip="{Binding Name}" />
+                    <UniformGrid Columns="5">
+                      <Button Style="{StaticResource SecondaryButton}" Margin="0,0,4,0" Padding="4" MinHeight="44" ToolTip="{l:T Rotate_Left}" AutomationProperties.Name="{l:T Rotate_Left}"
+                              Command="{Binding DataContext.RotateLeftCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}" CommandParameter="{Binding}">
+                        <TextBlock Style="{StaticResource Glyph}" Text="&#xE7AD;" FontSize="18">
+                          <TextBlock.LayoutTransform>
+                            <ScaleTransform ScaleX="-1" />
+                          </TextBlock.LayoutTransform>
+                        </TextBlock>
+                      </Button>
+                      <Button Style="{StaticResource SecondaryButton}" Margin="0,0,4,0" Padding="4" MinHeight="44" ToolTip="{l:T Rotate_Right}" AutomationProperties.Name="{l:T Rotate_Right}"
+                              Command="{Binding DataContext.RotateRightCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}" CommandParameter="{Binding}">
+                        <TextBlock Style="{StaticResource Glyph}" Text="&#xE7AD;" FontSize="18" />
+                      </Button>
+                      <Button Style="{StaticResource SecondaryButton}" Margin="0,0,4,0" Padding="4" MinHeight="44" ToolTip="{l:T Move_Earlier}" AutomationProperties.Name="{l:T Move_Earlier}"
+                              Command="{Binding DataContext.MoveEarlierCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}" CommandParameter="{Binding}">
+                        <TextBlock Style="{StaticResource Glyph}" Text="&#xE76B;" FontSize="18" />
+                      </Button>
+                      <Button Style="{StaticResource SecondaryButton}" Margin="0,0,4,0" Padding="4" MinHeight="44" ToolTip="{l:T Move_Later}" AutomationProperties.Name="{l:T Move_Later}"
+                              Command="{Binding DataContext.MoveLaterCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}" CommandParameter="{Binding}">
+                        <TextBlock Style="{StaticResource Glyph}" Text="&#xE76C;" FontSize="18" />
+                      </Button>
+                      <Button Style="{StaticResource SecondaryButton}" Margin="0" Padding="4" MinHeight="44" ToolTip="{l:T Common_Remove}" AutomationProperties.Name="{l:T Common_Remove}"
+                              Command="{Binding DataContext.RemoveCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}" CommandParameter="{Binding}">
+                        <TextBlock Style="{StaticResource Glyph}" Text="&#xE74D;" FontSize="18" Foreground="{DynamicResource PeCriticalBrush}" />
+                      </Button>
+                    </UniformGrid>
+                  </StackPanel>
+                </Border>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+          <v:TilePanel ItemMinWidth="260" MaxColumns="3" Margin="0,0,0,6">
+            <StackPanel>
+              <TextBlock Style="{StaticResource Heading}" Text="{l:T PageSize}" />
+              <RadioButton Style="{StaticResource ChoiceRadio}" IsChecked="{Binding PageSize, Converter={StaticResource EqualsConv}, ConverterParameter=A4}" Content="{l:T PageSize_A4}" />
+              <RadioButton Style="{StaticResource ChoiceRadio}" IsChecked="{Binding PageSize, Converter={StaticResource EqualsConv}, ConverterParameter=Letter}" Content="{l:T PageSize_Letter}" />
+              <RadioButton Style="{StaticResource ChoiceRadio}" IsChecked="{Binding PageSize, Converter={StaticResource EqualsConv}, ConverterParameter=FitImage}" Content="{l:T PageSize_Fit}" />
+            </StackPanel>
+            <StackPanel IsEnabled="{Binding UsesOrientation}">
+              <TextBlock Style="{StaticResource Heading}" Text="{l:T Orientation}" />
+              <RadioButton Style="{StaticResource ChoiceRadio}" IsChecked="{Binding Orientation, Converter={StaticResource EqualsConv}, ConverterParameter=Auto}" Content="{l:T Orientation_Auto}" />
+              <RadioButton Style="{StaticResource ChoiceRadio}" IsChecked="{Binding Orientation, Converter={StaticResource EqualsConv}, ConverterParameter=Portrait}" Content="{l:T Orientation_Portrait}" />
+              <RadioButton Style="{StaticResource ChoiceRadio}" IsChecked="{Binding Orientation, Converter={StaticResource EqualsConv}, ConverterParameter=Landscape}" Content="{l:T Orientation_Landscape}" />
+            </StackPanel>
+            <StackPanel>
+              <TextBlock Style="{StaticResource Heading}" Text="{l:T Margin}" />
+              <RadioButton Style="{StaticResource ChoiceRadio}" IsChecked="{Binding Margin, Converter={StaticResource EqualsConv}, ConverterParameter=None}" Content="{l:T Margin_None}" />
+              <RadioButton Style="{StaticResource ChoiceRadio}" IsChecked="{Binding Margin, Converter={StaticResource EqualsConv}, ConverterParameter=Small}" Content="{l:T Margin_Small}" />
+              <RadioButton Style="{StaticResource ChoiceRadio}" IsChecked="{Binding Margin, Converter={StaticResource EqualsConv}, ConverterParameter=Large}" Content="{l:T Margin_Large}" />
+            </StackPanel>
+          </v:TilePanel>
+        </StackPanel>
+      </StackPanel>
+    </ScrollViewer>
+  </DataTemplate>
+
+  <DataTemplate DataType="{x:Type t:OfficeToPdfTool}">
+    <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False">
+      <StackPanel Margin="28,20,28,32" MaxWidth="1000">
+        <ContentControl Content="{Binding}" ContentTemplate="{StaticResource ToolIntro}" Focusable="False" />
+        <Border Style="{StaticResource Card}" Visibility="{Binding HasFile, Converter={StaticResource VisibleWhen}}" Padding="14">
+          <DockPanel>
+            <ContentPresenter DockPanel.Dock="Left" Content="{Binding FileBadge}" ContentTemplate="{StaticResource BadgeTemplate}" Margin="0,0,16,0" VerticalAlignment="Center" />
+            <TextBlock Style="{StaticResource Body}" Text="{Binding FileName}" FontWeight="SemiBold" FontSize="20" VerticalAlignment="Center" />
+          </DockPanel>
+        </Border>
+        <StackPanel Visibility="{Binding IsExcel, Converter={StaticResource VisibleWhen}}" Margin="0,8,0,0">
+          <CheckBox Style="{StaticResource ChoiceCheck}" IsChecked="{Binding FitWidth}">
+            <StackPanel>
+              <TextBlock Text="{l:T Excel_FitWidth}" TextWrapping="Wrap" />
+              <TextBlock Text="{l:T Excel_FitWidthSub}" Style="{StaticResource Subtle}" />
+            </StackPanel>
+          </CheckBox>
+          <CheckBox Style="{StaticResource ChoiceCheck}" IsChecked="{Binding Gridlines}">
+            <StackPanel>
+              <TextBlock Text="{l:T Excel_Gridlines}" TextWrapping="Wrap" />
+              <TextBlock Text="{l:T Excel_GridlinesSub}" Style="{StaticResource Subtle}" />
+            </StackPanel>
+          </CheckBox>
+        </StackPanel>
+      </StackPanel>
+    </ScrollViewer>
+  </DataTemplate>
+
+  <DataTemplate DataType="{x:Type t:PdfToOfficeTool}">
+    <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False">
+      <StackPanel Margin="28,20,28,32" MaxWidth="1000">
+        <ContentControl Content="{Binding}" ContentTemplate="{StaticResource ToolIntro}" Focusable="False" />
+        <ContentControl Content="{Binding}" ContentTemplate="{StaticResource PdfCard}" Focusable="False" />
+        <CheckBox Style="{StaticResource ChoiceCheck}" IsChecked="{Binding OneSheet}" Visibility="{Binding IsExcel, Converter={StaticResource VisibleWhen}}">
+          <StackPanel>
+            <TextBlock Text="{l:T Excel_OneSheet}" TextWrapping="Wrap" />
+            <TextBlock Text="{l:T Excel_OneSheetSub}" Style="{StaticResource Subtle}" />
+          </StackPanel>
+        </CheckBox>
+        <CheckBox Style="{StaticResource ChoiceCheck}" IsChecked="{Binding Notes}" Visibility="{Binding IsPpt, Converter={StaticResource VisibleWhen}}">
+          <StackPanel>
+            <TextBlock Text="{l:T Ppt_Notes}" TextWrapping="Wrap" />
+            <TextBlock Text="{l:T Ppt_NotesSub}" Style="{StaticResource Subtle}" />
+          </StackPanel>
+        </CheckBox>
+      </StackPanel>
+    </ScrollViewer>
+  </DataTemplate>
+
+  <DataTemplate DataType="{x:Type t:PdfToImagesTool}">
+    <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False">
+      <StackPanel Margin="28,20,28,32" MaxWidth="1000">
+        <ContentControl Content="{Binding}" ContentTemplate="{StaticResource ToolIntro}" Focusable="False" />
+        <ContentControl Content="{Binding}" ContentTemplate="{StaticResource PdfCard}" Focusable="False" />
+        <StackPanel Visibility="{Binding HasDoc, Converter={StaticResource VisibleWhen}}">
+          <TextBlock Style="{StaticResource Heading}" Text="{l:T Which_Pages}" />
+          <StackPanel>
+            <RadioButton Style="{StaticResource ChoiceRadio}" IsChecked="{Binding AllPages, Converter={StaticResource EqualsConv}, ConverterParameter=True}" Content="{Binding AllPagesText}" />
+            <RadioButton Style="{StaticResource ChoiceRadio}" IsChecked="{Binding AllPages, Converter={StaticResource EqualsConv}, ConverterParameter=False}">
+              <StackPanel>
+                <TextBlock Text="{l:T Pages_Some}" />
+                <TextBox Style="{StaticResource BigTextBox}" Text="{Binding Ranges, UpdateSourceTrigger=PropertyChanged}" Margin="0,8,0,4" MinWidth="320"
+                         AutomationProperties.Name="{l:T Pages_Some}" />
+                <TextBlock Style="{StaticResource Subtle}" Text="{l:T Pages_SomeHint}" />
+                <TextBlock Style="{StaticResource ErrorText}" Text="{Binding RangeError}" Visibility="{Binding RangeError, Converter={StaticResource VisibleWhen}}" />
+              </StackPanel>
+            </RadioButton>
+          </StackPanel>
+          <v:TilePanel ItemMinWidth="260" MaxColumns="3" Margin="0,0,0,6">
+            <StackPanel>
+              <TextBlock Style="{StaticResource Heading}" Text="{l:T ImageFormat}" />
+              <RadioButton Style="{StaticResource ChoiceRadio}" IsChecked="{Binding Format, Converter={StaticResource EqualsConv}, ConverterParameter=Jpeg}" Content="{l:T ImageFormat_Jpg}" />
+              <RadioButton Style="{StaticResource ChoiceRadio}" IsChecked="{Binding Format, Converter={StaticResource EqualsConv}, ConverterParameter=Png}" Content="{l:T ImageFormat_Png}" />
+            </StackPanel>
+            <StackPanel>
+              <TextBlock Style="{StaticResource Heading}" Text="{l:T ImageQuality}" />
+              <RadioButton Style="{StaticResource ChoiceRadio}" IsChecked="{Binding High, Converter={StaticResource EqualsConv}, ConverterParameter=False}" Content="{l:T ImageQuality_Normal}" />
+              <RadioButton Style="{StaticResource ChoiceRadio}" IsChecked="{Binding High, Converter={StaticResource EqualsConv}, ConverterParameter=True}" Content="{l:T ImageQuality_High}" />
+            </StackPanel>
+          </v:TilePanel>
+        </StackPanel>
+      </StackPanel>
+    </ScrollViewer>
+  </DataTemplate>
+
+  <DataTemplate DataType="{x:Type t:MergeTool}">
+    <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False">
+      <StackPanel Margin="28,20,28,32" MaxWidth="1000">
+        <ContentControl Content="{Binding}" ContentTemplate="{StaticResource ToolIntro}" Focusable="False" />
+        <ItemsControl ItemsSource="{Binding Docs}" Focusable="False">
+          <ItemsControl.ItemTemplate>
+            <DataTemplate DataType="{x:Type vm:PageThumb}">
+              <Border Style="{StaticResource Card}" Padding="12">
+                <DockPanel>
+                  <Border DockPanel.Dock="Left" BorderBrush="{DynamicResource PeSoftBorderBrush}" BorderThickness="1" Margin="0,0,16,0" VerticalAlignment="Center">
+                    <Image Source="{Binding Image}" Width="70" Stretch="Uniform" />
+                  </Border>
+                  <WrapPanel DockPanel.Dock="Right" VerticalAlignment="Center">
+                    <Button Style="{StaticResource SecondaryButton}" Margin="0,0,8,0" ToolTip="{l:T Move_Earlier}" AutomationProperties.Name="{l:T Move_Earlier}"
+                            Command="{Binding DataContext.MoveEarlierCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}" CommandParameter="{Binding}">
+                      <StackPanel Orientation="Horizontal">
+                        <TextBlock Style="{StaticResource Glyph}" Text="&#xE74A;" FontSize="18" Margin="0,0,8,0" />
+                        <TextBlock Text="{l:T Move_Earlier}" />
+                      </StackPanel>
+                    </Button>
+                    <Button Style="{StaticResource SecondaryButton}" Margin="0,0,8,0" ToolTip="{l:T Move_Later}" AutomationProperties.Name="{l:T Move_Later}"
+                            Command="{Binding DataContext.MoveLaterCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}" CommandParameter="{Binding}">
+                      <StackPanel Orientation="Horizontal">
+                        <TextBlock Style="{StaticResource Glyph}" Text="&#xE74B;" FontSize="18" Margin="0,0,8,0" />
+                        <TextBlock Text="{l:T Move_Later}" />
+                      </StackPanel>
+                    </Button>
+                    <Button Style="{StaticResource SecondaryButton}" Margin="0" ToolTip="{l:T Common_Remove}" AutomationProperties.Name="{l:T Common_Remove}"
+                            Command="{Binding DataContext.RemoveCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}" CommandParameter="{Binding}">
+                      <TextBlock Style="{StaticResource Glyph}" Text="&#xE74D;" FontSize="18" Foreground="{DynamicResource PeCriticalBrush}" />
+                    </Button>
+                  </WrapPanel>
+                  <StackPanel VerticalAlignment="Center" Margin="0,0,12,0">
+                    <TextBlock Style="{StaticResource Body}" Text="{Binding Doc.Name}" FontWeight="SemiBold" />
+                    <TextBlock Style="{StaticResource Subtle}" Text="{Binding Label}" />
+                  </StackPanel>
+                </DockPanel>
+              </Border>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+        <TextBlock Style="{StaticResource ErrorText}" Text="{l:T Merge_NeedTwo}" Visibility="{Binding NeedMore, Converter={StaticResource VisibleWhen}}" />
+      </StackPanel>
+    </ScrollViewer>
+  </DataTemplate>
+
+  <DataTemplate DataType="{x:Type t:SplitTool}">
+    <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False">
+      <StackPanel Margin="28,20,28,32" MaxWidth="1200">
+        <ContentControl Content="{Binding}" ContentTemplate="{StaticResource ToolIntro}" Focusable="False" />
+        <ContentControl Content="{Binding}" ContentTemplate="{StaticResource PdfCard}" Focusable="False" />
+        <StackPanel Visibility="{Binding HasDoc, Converter={StaticResource VisibleWhen}}">
+          <TextBlock Style="{StaticResource Heading}" Text="{l:T Split_How}" />
+          <RadioButton Style="{StaticResource ChoiceRadio}" IsChecked="{Binding Mode, Converter={StaticResource EqualsConv}, ConverterParameter=Each}" Content="{Binding EachText}" />
+          <RadioButton Style="{StaticResource ChoiceRadio}" IsChecked="{Binding Mode, Converter={StaticResource EqualsConv}, ConverterParameter=Ranges}">
+            <StackPanel>
+              <TextBlock Text="{l:T Split_Ranges}" />
+              <TextBox Style="{StaticResource BigTextBox}" Text="{Binding Ranges, UpdateSourceTrigger=PropertyChanged}" Margin="0,8,0,4" MinWidth="320"
+                       AutomationProperties.Name="{l:T Split_RangesLabel}" />
+              <TextBlock Style="{StaticResource Subtle}" Text="{l:T Split_RangesHint}" />
+              <TextBlock Style="{StaticResource ErrorText}" Text="{Binding RangeError}" Visibility="{Binding RangeError, Converter={StaticResource VisibleWhen}}" />
+            </StackPanel>
+          </RadioButton>
+          <RadioButton Style="{StaticResource ChoiceRadio}" IsChecked="{Binding Mode, Converter={StaticResource EqualsConv}, ConverterParameter=Every}">
+            <StackPanel>
+              <TextBlock Text="{l:T Split_Every}" />
+              <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
+                <TextBlock Text="{l:T Split_EveryLabel}" VerticalAlignment="Center" Margin="0,0,14,0" />
+                <Button Style="{StaticResource SecondaryButton}" Command="{Binding EveryLessCommand}" Margin="0,0,8,0" MinWidth="52" AutomationProperties.Name="{l:T Numbers_Less}">
+                  <TextBlock Text="−" FontSize="22" FontWeight="Bold" />
+                </Button>
+                <TextBlock Text="{Binding Every}" FontSize="24" FontWeight="Bold" MinWidth="44" TextAlignment="Center" VerticalAlignment="Center" Margin="0,0,8,8" />
+                <Button Style="{StaticResource SecondaryButton}" Command="{Binding EveryMoreCommand}" MinWidth="52" AutomationProperties.Name="{l:T Numbers_MoreOne}">
+                  <TextBlock Text="+" FontSize="22" FontWeight="Bold" />
+                </Button>
+              </StackPanel>
+            </StackPanel>
+          </RadioButton>
+          <RadioButton Style="{StaticResource ChoiceRadio}" IsChecked="{Binding Mode, Converter={StaticResource EqualsConv}, ConverterParameter=Extract}" Content="{l:T Split_Extract}" />
+          <StackPanel>
+            <StackPanel.Style>
+              <Style TargetType="StackPanel">
+                <Setter Property="Visibility" Value="Collapsed" />
+                <Style.Triggers>
+                  <DataTrigger Binding="{Binding Mode}" Value="Extract">
+                    <Setter Property="Visibility" Value="Visible" />
+                  </DataTrigger>
+                </Style.Triggers>
+              </Style>
+            </StackPanel.Style>
+            <TextBlock Style="{StaticResource Body}" Text="{Binding ExtractHint}" Margin="0,10,0,10" FontWeight="SemiBold" />
+            <ItemsControl ItemsSource="{Binding Pages}" Focusable="False">
+              <ItemsControl.ItemsPanel>
+                <ItemsPanelTemplate>
+                  <v:TilePanel ItemMinWidth="{DynamicResource PeThumbCellWidth}" />
+                </ItemsPanelTemplate>
+              </ItemsControl.ItemsPanel>
+              <ItemsControl.ItemTemplate>
+                <DataTemplate DataType="{x:Type vm:PageThumb}">
+                  <Button Style="{StaticResource PageButton}" Command="{Binding DataContext.ToggleCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
+                          CommandParameter="{Binding}" AutomationProperties.Name="{Binding Label}">
+                    <Grid>
+                      <ContentPresenter Content="{Binding}" ContentTemplate="{StaticResource PagePicture}" />
+                      <Border Background="{DynamicResource PeSelectionBrush}" CornerRadius="16" Width="32" Height="32" HorizontalAlignment="Right" VerticalAlignment="Top"
+                              Visibility="{Binding IsSelected, Converter={StaticResource VisibleWhen}}">
+                        <TextBlock Style="{StaticResource Glyph}" Text="&#xE73E;" Foreground="White" FontSize="18" HorizontalAlignment="Center" />
+                      </Border>
+                    </Grid>
+                  </Button>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+          </StackPanel>
+        </StackPanel>
+      </StackPanel>
+    </ScrollViewer>
+  </DataTemplate>
+
+  <DataTemplate DataType="{x:Type t:OrganizeTool}">
+    <DockPanel>
+      <!-- The buttons stay on the screen while the pages scroll. -->
+      <Border DockPanel.Dock="Top" Background="{DynamicResource PeWindowBrush}" Padding="28,14,28,6" Visibility="{Binding HasDoc, Converter={StaticResource VisibleWhen}}">
+        <StackPanel MaxWidth="1400" HorizontalAlignment="Stretch">
+          <TextBlock Style="{StaticResource Body}" Text="{Binding SelectedText}" FontWeight="SemiBold" Margin="0,0,0,10" />
+          <WrapPanel>
+            <Button Style="{StaticResource SecondaryButton}" Command="{Binding RotateLeftCommand}" AutomationProperties.Name="{l:T Rotate_Left}">
+              <StackPanel Orientation="Horizontal">
+                <TextBlock Style="{StaticResource Glyph}" Text="&#xE7AD;" FontSize="18" Margin="0,0,8,0">
+                  <TextBlock.LayoutTransform>
+                    <ScaleTransform ScaleX="-1" />
+                  </TextBlock.LayoutTransform>
+                </TextBlock>
+                <TextBlock Text="{l:T Rotate_Left}" />
+              </StackPanel>
+            </Button>
+            <Button Style="{StaticResource SecondaryButton}" Command="{Binding RotateRightCommand}" AutomationProperties.Name="{l:T Rotate_Right}">
+              <StackPanel Orientation="Horizontal">
+                <TextBlock Style="{StaticResource Glyph}" Text="&#xE7AD;" FontSize="18" Margin="0,0,8,0" />
+                <TextBlock Text="{l:T Rotate_Right}" />
+              </StackPanel>
+            </Button>
+            <Button Style="{StaticResource SecondaryButton}" Command="{Binding MoveEarlierCommand}" AutomationProperties.Name="{l:T Move_Earlier}">
+              <StackPanel Orientation="Horizontal">
+                <TextBlock Style="{StaticResource Glyph}" Text="&#xE76B;" FontSize="18" Margin="0,0,8,0" />
+                <TextBlock Text="{l:T Move_Earlier}" />
+              </StackPanel>
+            </Button>
+            <Button Style="{StaticResource SecondaryButton}" Command="{Binding MoveLaterCommand}" AutomationProperties.Name="{l:T Move_Later}">
+              <StackPanel Orientation="Horizontal">
+                <TextBlock Text="{l:T Move_Later}" />
+                <TextBlock Style="{StaticResource Glyph}" Text="&#xE76C;" FontSize="18" Margin="8,0,0,0" />
+              </StackPanel>
+            </Button>
+            <Button Style="{StaticResource SecondaryButton}" Command="{Binding RemoveCommand}" AutomationProperties.Name="{l:T Common_Remove}">
+              <StackPanel Orientation="Horizontal">
+                <TextBlock Style="{StaticResource Glyph}" Text="&#xE74D;" FontSize="18" Margin="0,0,8,0" Foreground="{DynamicResource PeCriticalBrush}" />
+                <TextBlock Text="{l:T Common_Remove}" />
+              </StackPanel>
+            </Button>
+            <Button Style="{StaticResource SecondaryButton}" Command="{Binding ResetCommand}" AutomationProperties.Name="{l:T Organize_Reset}">
+              <TextBlock Text="{l:T Organize_Reset}" />
+            </Button>
+            <Button Style="{StaticResource SecondaryButton}" Command="{Binding PickCommand}" AutomationProperties.Name="{Binding PickText}">
+              <StackPanel Orientation="Horizontal">
+                <TextBlock Style="{StaticResource Glyph}" Text="&#xE8E5;" FontSize="18" Margin="0,0,8,0" />
+                <TextBlock Text="{Binding PickText}" />
+              </StackPanel>
+            </Button>
+          </WrapPanel>
+        </StackPanel>
+      </Border>
+      <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False">
+        <StackPanel Margin="28,10,28,32" MaxWidth="1400">
+          <!-- With a PDF open the pages need the room: the explanation and the file card step aside. -->
+          <ContentControl Content="{Binding}" ContentTemplate="{StaticResource ToolIntro}" Focusable="False"
+                          Visibility="{Binding HasDoc, Converter={StaticResource HiddenWhen}}" />
+          <ItemsControl ItemsSource="{Binding Pages}" Focusable="False">
+            <ItemsControl.ItemsPanel>
+              <ItemsPanelTemplate>
+                <v:TilePanel ItemMinWidth="{DynamicResource PeThumbCellWidth}" />
+              </ItemsPanelTemplate>
+            </ItemsControl.ItemsPanel>
+            <ItemsControl.ItemTemplate>
+              <DataTemplate DataType="{x:Type vm:PageThumb}">
+                <Button Style="{StaticResource PageButton}" Command="{Binding DataContext.SelectCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
+                        CommandParameter="{Binding}" AutomationProperties.Name="{Binding Label}">
+                  <ContentPresenter Content="{Binding}" ContentTemplate="{StaticResource PagePicture}" />
+                </Button>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+        </StackPanel>
+      </ScrollViewer>
+    </DockPanel>
+  </DataTemplate>
+
+  <DataTemplate DataType="{x:Type t:EditTool}">
+    <v:EditorView />
+  </DataTemplate>
+
+  <DataTemplate DataType="{x:Type t:NumbersTool}">
+    <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False">
+      <StackPanel Margin="28,20,28,32" MaxWidth="1000">
+        <ContentControl Content="{Binding}" ContentTemplate="{StaticResource ToolIntro}" Focusable="False" />
+        <ContentControl Content="{Binding}" ContentTemplate="{StaticResource PdfCard}" Focusable="False" />
+        <StackPanel Visibility="{Binding HasDoc, Converter={StaticResource VisibleWhen}}">
+          <v:TilePanel ItemMinWidth="260" MaxColumns="3" Margin="0,0,0,6">
+            <StackPanel>
+              <TextBlock Style="{StaticResource Heading}" Text="{l:T Numbers_Position}" />
+              <RadioButton Style="{StaticResource ChoiceRadio}" IsChecked="{Binding Position, Converter={StaticResource EqualsConv}, ConverterParameter=BottomCenter}" Content="{l:T Pos_BottomCenter}" />
+              <RadioButton Style="{StaticResource ChoiceRadio}" IsChecked="{Binding Position, Converter={StaticResource EqualsConv}, ConverterParameter=BottomRight}" Content="{l:T Pos_BottomRight}" />
+              <RadioButton Style="{StaticResource ChoiceRadio}" IsChecked="{Binding Position, Converter={StaticResource EqualsConv}, ConverterParameter=BottomLeft}" Content="{l:T Pos_BottomLeft}" />
+              <RadioButton Style="{StaticResource ChoiceRadio}" IsChecked="{Binding Position, Converter={StaticResource EqualsConv}, ConverterParameter=TopCenter}" Content="{l:T Pos_TopCenter}" />
+              <RadioButton Style="{StaticResource ChoiceRadio}" IsChecked="{Binding Position, Converter={StaticResource EqualsConv}, ConverterParameter=TopRight}" Content="{l:T Pos_TopRight}" />
+            </StackPanel>
+            <StackPanel>
+              <TextBlock Style="{StaticResource Heading}" Text="{l:T Numbers_Format}" />
+              <RadioButton Style="{StaticResource ChoiceRadio}" IsChecked="{Binding Format, Converter={StaticResource EqualsConv}, ConverterParameter=Plain}" Content="{l:T Numbers_FormatPlain}" />
+              <RadioButton Style="{StaticResource ChoiceRadio}" IsChecked="{Binding Format, Converter={StaticResource EqualsConv}, ConverterParameter=OfTotal}" Content="{l:T Numbers_FormatTotal}" />
+              <TextBlock Style="{StaticResource Heading}" Text="{l:T Numbers_More}" />
+              <CheckBox Style="{StaticResource ChoiceCheck}" IsChecked="{Binding SkipFirst}">
+                <TextBlock Text="{l:T Numbers_SkipFirst}" TextWrapping="Wrap" />
+              </CheckBox>
+              <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
+                <TextBlock Text="{l:T Numbers_First}" VerticalAlignment="Center" Margin="0,0,14,8" />
+                <Button Style="{StaticResource SecondaryButton}" Command="{Binding FirstLessCommand}" Margin="0,0,8,8" MinWidth="52" AutomationProperties.Name="{l:T Numbers_Less}">
+                  <TextBlock Text="−" FontSize="22" FontWeight="Bold" />
+                </Button>
+                <TextBlock Text="{Binding First}" FontSize="24" FontWeight="Bold" MinWidth="50" TextAlignment="Center" VerticalAlignment="Center" Margin="0,0,8,8" />
+                <Button Style="{StaticResource SecondaryButton}" Command="{Binding FirstMoreCommand}" Margin="0,0,0,8" MinWidth="52" AutomationProperties.Name="{l:T Numbers_MoreOne}">
+                  <TextBlock Text="+" FontSize="22" FontWeight="Bold" />
+                </Button>
+              </StackPanel>
+            </StackPanel>
+          </v:TilePanel>
+        </StackPanel>
+      </StackPanel>
+    </ScrollViewer>
+  </DataTemplate>
+
+  <DataTemplate DataType="{x:Type t:WatermarkTool}">
+    <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False">
+      <StackPanel Margin="28,20,28,32" MaxWidth="1100">
+        <ContentControl Content="{Binding}" ContentTemplate="{StaticResource ToolIntro}" Focusable="False" />
+        <ContentControl Content="{Binding}" ContentTemplate="{StaticResource PdfCard}" Focusable="False" />
+        <Grid Visibility="{Binding HasDoc, Converter={StaticResource VisibleWhen}}">
+          <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="*" />
+            <ColumnDefinition Width="Auto" />
+          </Grid.ColumnDefinitions>
+          <StackPanel Margin="0,0,24,0">
+            <TextBlock Style="{StaticResource Heading}" Text="{l:T Watermark_Text}" />
+            <TextBox Style="{StaticResource BigTextBox}" Text="{Binding Text, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="{l:T Watermark_Text}" />
+            <v:TilePanel ItemMinWidth="260" MaxColumns="3" Margin="0,0,0,6">
+              <StackPanel>
+                <TextBlock Style="{StaticResource Heading}" Text="{l:T Watermark_Color}" />
+                <RadioButton Style="{StaticResource ChoiceRadio}" IsChecked="{Binding Color, Converter={StaticResource EqualsConv}, ConverterParameter=8421504}" Content="{l:T Color_Gray}" />
+                <RadioButton Style="{StaticResource ChoiceRadio}" IsChecked="{Binding Color, Converter={StaticResource EqualsConv}, ConverterParameter=12986408}" Content="{l:T Color_Red}" />
+                <RadioButton Style="{StaticResource ChoiceRadio}" IsChecked="{Binding Color, Converter={StaticResource EqualsConv}, ConverterParameter=1989288}" Content="{l:T Color_Blue}" />
+              </StackPanel>
+              <StackPanel>
+                <TextBlock Style="{StaticResource Heading}" Text="{l:T Watermark_Strength}" />
+                <RadioButton Style="{StaticResource ChoiceRadio}" IsChecked="{Binding Opacity, Converter={StaticResource EqualsConv}, ConverterParameter=0.18}" Content="{l:T Strength_Light}" />
+                <RadioButton Style="{StaticResource ChoiceRadio}" IsChecked="{Binding Opacity, Converter={StaticResource EqualsConv}, ConverterParameter=0.3}" Content="{l:T Strength_Medium}" />
+                <RadioButton Style="{StaticResource ChoiceRadio}" IsChecked="{Binding Opacity, Converter={StaticResource EqualsConv}, ConverterParameter=0.5}" Content="{l:T Strength_Strong}" />
+              </StackPanel>
+              <StackPanel>
+                <TextBlock Style="{StaticResource Heading}" Text="{l:T Watermark_Direction}" />
+                <RadioButton Style="{StaticResource ChoiceRadio}" IsChecked="{Binding Diagonal, Converter={StaticResource EqualsConv}, ConverterParameter=True}" Content="{l:T Direction_Diagonal}" />
+                <RadioButton Style="{StaticResource ChoiceRadio}" IsChecked="{Binding Diagonal, Converter={StaticResource EqualsConv}, ConverterParameter=False}" Content="{l:T Direction_Horizontal}" />
+              </StackPanel>
+            </v:TilePanel>
+            <TextBlock Style="{StaticResource Subtle}" Text="{l:T Watermark_AllPages}" Margin="0,8,0,0" />
+          </StackPanel>
+          <!-- Preview: the first page with the text over it. -->
+          <Border Grid.Column="1" Background="White" BorderBrush="{DynamicResource PeSoftBorderBrush}" BorderThickness="1" VerticalAlignment="Top" Margin="0,20,0,0"
+                  Width="280" ClipToBounds="True">
+            <Grid>
+              <Image Source="{Binding FirstPage.Image}" Stretch="Uniform" />
+              <Viewbox Stretch="Uniform" Margin="22" IsHitTestVisible="False">
+                <TextBlock Text="{Binding Text}" FontFamily="Arial" FontWeight="Bold" Opacity="{Binding Opacity}"
+                           Foreground="{Binding Color, Converter={StaticResource RgbBrush}}">
+                  <TextBlock.LayoutTransform>
+                    <RotateTransform Angle="{Binding PreviewAngle}" />
+                  </TextBlock.LayoutTransform>
+                </TextBlock>
+              </Viewbox>
+            </Grid>
+          </Border>
+        </Grid>
+      </StackPanel>
+    </ScrollViewer>
+  </DataTemplate>
+
+  <!-- ===== Result ===== -->
+
+  <DataTemplate DataType="{x:Type vm:ResultViewModel}">
+    <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False">
+      <StackPanel Margin="28,24,28,32" MaxWidth="1000">
+        <StackPanel Orientation="Horizontal" Margin="0,0,0,12">
+          <Border Background="#FF1B6E34" CornerRadius="30" Width="60" Height="60" Margin="0,0,18,0">
+            <TextBlock Style="{StaticResource Glyph}" Text="&#xE73E;" Foreground="White" FontSize="32" HorizontalAlignment="Center" />
+          </Border>
+          <TextBlock Style="{StaticResource PageTitle}" Text="{Binding SavedText}" VerticalAlignment="Center" Margin="0" />
+        </StackPanel>
+        <TextBlock Style="{StaticResource Body}" Text="{Binding WhereText}" FontWeight="SemiBold" Margin="0,0,0,10" />
+        <ItemsControl ItemsSource="{Binding Shown}" Focusable="False" Margin="0,0,0,6">
+          <ItemsControl.ItemTemplate>
+            <DataTemplate>
+              <TextBlock Style="{StaticResource Body}" Text="{Binding StringFormat='• {0}'}" />
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+        <TextBlock Style="{StaticResource Subtle}" Text="{Binding MoreText}" Visibility="{Binding MoreText, Converter={StaticResource VisibleWhen}}" />
+        <WrapPanel Margin="0,20,0,0">
+          <Button Style="{StaticResource BigButton}" Command="{Binding OpenCommand}" Margin="0,0,14,14">
+            <StackPanel Orientation="Horizontal">
+              <TextBlock Style="{StaticResource Glyph}" Text="&#xE8E5;" FontSize="24" Margin="0,0,12,0" />
+              <TextBlock Text="{l:T Result_Open}" />
+            </StackPanel>
+          </Button>
+          <Button Style="{StaticResource SecondaryButton}" Command="{Binding OpenFolderCommand}" MinHeight="62" Margin="0,0,14,14">
+            <StackPanel Orientation="Horizontal">
+              <TextBlock Style="{StaticResource Glyph}" Text="&#xE838;" FontSize="22" Margin="0,0,12,0" />
+              <TextBlock Text="{l:T Result_OpenFolder}" FontSize="20" />
+            </StackPanel>
+          </Button>
+        </WrapPanel>
+        <WrapPanel>
+          <Button Style="{StaticResource SecondaryButton}" Command="{Binding AgainCommand}" MinHeight="58" Margin="0,0,14,14">
+            <TextBlock Text="{Binding AgainText}" FontSize="19" />
+          </Button>
+          <Button Style="{StaticResource SecondaryButton}" Command="{Binding HomeCommand}" MinHeight="58" Margin="0,0,14,14">
+            <StackPanel Orientation="Horizontal">
+              <TextBlock Style="{StaticResource Glyph}" Text="&#xE80F;" FontSize="20" Margin="0,0,10,0" />
+              <TextBlock Text="{l:T Result_Home}" FontSize="19" />
+            </StackPanel>
+          </Button>
+        </WrapPanel>
+      </StackPanel>
+    </ScrollViewer>
+  </DataTemplate>
+
+  <!-- ===== Settings ===== -->
+
+  <DataTemplate DataType="{x:Type vm:SettingsViewModel}">
+    <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False">
+      <StackPanel Margin="28,16,28,32" MaxWidth="1000">
+        <TextBlock Style="{StaticResource Heading}" Text="{l:T Settings_TextSize}" Margin="0,4,0,10" />
+        <WrapPanel>
+          <Button Style="{StaticResource SecondaryButton}" Command="{Binding SmallerCommand}" MinWidth="150">
+            <StackPanel Orientation="Horizontal">
+              <TextBlock Text="A" FontSize="15" FontWeight="Bold" Margin="0,0,10,0" VerticalAlignment="Bottom" />
+              <TextBlock Text="{l:T Settings_TextSmaller}" />
+            </StackPanel>
+          </Button>
+          <Border Background="{DynamicResource PeCardBrush}" BorderBrush="{DynamicResource PeSoftBorderBrush}" BorderThickness="2" CornerRadius="10"
+                  MinWidth="110" MinHeight="52" Margin="0,0,10,10">
+            <TextBlock Text="{Binding TextPercentText}" FontSize="22" FontWeight="Bold" HorizontalAlignment="Center" VerticalAlignment="Center" />
+          </Border>
+          <Button Style="{StaticResource SecondaryButton}" Command="{Binding LargerCommand}" MinWidth="150">
+            <StackPanel Orientation="Horizontal">
+              <TextBlock Text="A" FontSize="24" FontWeight="Bold" Margin="0,0,10,0" />
+              <TextBlock Text="{l:T Settings_TextLarger}" VerticalAlignment="Center" />
+            </StackPanel>
+          </Button>
+          <Button Style="{StaticResource SecondaryButton}" Command="{Binding ResetTextCommand}">
+            <TextBlock Text="{l:T Settings_TextReset}" />
+          </Button>
+        </WrapPanel>
+
+        <v:TilePanel ItemMinWidth="260" MaxColumns="3" Margin="0,0,0,6">
+          <StackPanel>
+            <TextBlock Style="{StaticResource Heading}" Text="{l:T Settings_Weight}" />
+            <RadioButton Style="{StaticResource ChoiceRadio}" IsChecked="{Binding Weight, Converter={StaticResource EqualsConv}, ConverterParameter=Normal}" Content="{l:T Weight_Normal}" />
+            <RadioButton Style="{StaticResource ChoiceRadio}" IsChecked="{Binding Weight, Converter={StaticResource EqualsConv}, ConverterParameter=SemiBold}" Content="{l:T Weight_SemiBold}" />
+            <RadioButton Style="{StaticResource ChoiceRadio}" IsChecked="{Binding Weight, Converter={StaticResource EqualsConv}, ConverterParameter=Bold}" Content="{l:T Weight_Bold}" />
+          </StackPanel>
+          <StackPanel>
+            <TextBlock Style="{StaticResource Heading}" Text="{l:T Settings_IconSize}" />
+            <RadioButton Style="{StaticResource ChoiceRadio}" IsChecked="{Binding IconSize, Converter={StaticResource EqualsConv}, ConverterParameter=Small}" Content="{l:T Icon_Small}" />
+            <RadioButton Style="{StaticResource ChoiceRadio}" IsChecked="{Binding IconSize, Converter={StaticResource EqualsConv}, ConverterParameter=Medium}" Content="{l:T Icon_Medium}" />
+            <RadioButton Style="{StaticResource ChoiceRadio}" IsChecked="{Binding IconSize, Converter={StaticResource EqualsConv}, ConverterParameter=Large}" Content="{l:T Icon_Large}" />
+            <RadioButton Style="{StaticResource ChoiceRadio}" IsChecked="{Binding IconSize, Converter={StaticResource EqualsConv}, ConverterParameter=ExtraLarge}" Content="{l:T Icon_ExtraLarge}" />
+          </StackPanel>
+        </v:TilePanel>
+        <v:TilePanel ItemMinWidth="260" MaxColumns="3" Margin="0,0,0,6">
+          <StackPanel>
+            <TextBlock Style="{StaticResource Heading}" Text="{l:T Settings_Theme}" />
+            <RadioButton Style="{StaticResource ChoiceRadio}" IsChecked="{Binding Theme, Converter={StaticResource EqualsConv}, ConverterParameter=System}" Content="{l:T Theme_System}" />
+            <RadioButton Style="{StaticResource ChoiceRadio}" IsChecked="{Binding Theme, Converter={StaticResource EqualsConv}, ConverterParameter=Light}" Content="{l:T Theme_Light}" />
+            <RadioButton Style="{StaticResource ChoiceRadio}" IsChecked="{Binding Theme, Converter={StaticResource EqualsConv}, ConverterParameter=Dark}" Content="{l:T Theme_Dark}" />
+          </StackPanel>
+          <StackPanel>
+            <TextBlock Style="{StaticResource Heading}" Text="{l:T Settings_Language}" />
+            <RadioButton Style="{StaticResource ChoiceRadio}" IsChecked="{Binding Language, Converter={StaticResource EqualsConv}, ConverterParameter=system}" Content="{l:T Language_System}" />
+            <RadioButton Style="{StaticResource ChoiceRadio}" IsChecked="{Binding Language, Converter={StaticResource EqualsConv}, ConverterParameter=hu}" Content="{l:T Language_Hu}" />
+            <RadioButton Style="{StaticResource ChoiceRadio}" IsChecked="{Binding Language, Converter={StaticResource EqualsConv}, ConverterParameter=en}" Content="{l:T Language_En}" />
+          </StackPanel>
+        </v:TilePanel>
+
+        <TextBlock Style="{StaticResource Heading}" Text="{l:T Settings_Saving}" />
+        <CheckBox Style="{StaticResource ChoiceCheck}" IsChecked="{Binding AskWhere}">
+          <StackPanel>
+            <TextBlock Text="{l:T Settings_AskWhere}" TextWrapping="Wrap" />
+            <TextBlock Text="{Binding SavingText}" Style="{StaticResource Subtle}" />
+          </StackPanel>
+        </CheckBox>
+        <Button Style="{StaticResource SecondaryButton}" Command="{Binding OpenFolderCommand}" HorizontalAlignment="Left">
+          <StackPanel Orientation="Horizontal">
+            <TextBlock Style="{StaticResource Glyph}" Text="&#xE838;" FontSize="20" Margin="0,0,10,0" />
+            <TextBlock Text="{l:T Settings_OpenFolder}" />
+          </StackPanel>
+        </Button>
+        <CheckBox Style="{StaticResource ChoiceCheck}" IsChecked="{Binding OpenWith}" Margin="0,10,0,8">
+          <StackPanel>
+            <TextBlock Text="{l:T Settings_OpenWith}" TextWrapping="Wrap" />
+            <TextBlock Text="{l:T Settings_OpenWithSub}" Style="{StaticResource Subtle}" />
+            <TextBlock Text="{l:T Settings_OpenWithTest}" Style="{StaticResource Subtle}" Visibility="{Binding IsTestMode, Converter={StaticResource VisibleWhen}}" />
+          </StackPanel>
+        </CheckBox>
+        <Button Style="{StaticResource SecondaryButton}" Command="{Binding AboutCommand}" HorizontalAlignment="Left" Margin="0,18,0,0">
+          <StackPanel Orientation="Horizontal">
+            <TextBlock Style="{StaticResource Glyph}" Text="&#xE946;" FontSize="20" Margin="0,0,10,0" />
+            <TextBlock Text="{l:T Common_About}" />
+          </StackPanel>
+        </Button>
+      </StackPanel>
+    </ScrollViewer>
+  </DataTemplate>
+
+  <!-- ===== About ===== -->
+
+  <DataTemplate DataType="{x:Type vm:AboutViewModel}">
+    <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False">
+      <StackPanel Margin="28,20,28,32" MaxWidth="1000">
+        <StackPanel Orientation="Horizontal" Margin="0,0,0,14">
+          <Image Source="/Assets/PdfEzermester.png" Width="72" Height="72" Margin="0,0,18,0" />
+          <StackPanel VerticalAlignment="Center">
+            <TextBlock Style="{StaticResource PageTitle}" Text="{l:T App_Name}" Margin="0" />
+            <TextBlock Style="{StaticResource Subtle}" Text="{Binding Version}" />
+          </StackPanel>
+        </StackPanel>
+        <TextBlock Style="{StaticResource Body}" Text="{l:T About_Text}" Margin="0,0,0,12" />
+        <TextBlock Style="{StaticResource Body}" Text="{l:T About_Privacy}" Margin="0,0,0,12" />
+        <TextBlock Style="{StaticResource Body}" Text="{l:T About_License}" Margin="0,0,0,8" />
+        <TextBox Text="{l:T About_Source}" IsReadOnly="True" BorderThickness="0" Background="Transparent" FontSize="18"
+                 Foreground="{DynamicResource PeTextBrush}" TextWrapping="Wrap" Margin="-4,0,0,16" />
+        <WrapPanel>
+          <Button Style="{StaticResource SecondaryButton}" Command="{Binding ShowLicensesCommand}">
+            <TextBlock Text="{l:T About_ShowLicenses}" />
+          </Button>
+          <Button Style="{StaticResource SecondaryButton}" Command="{Binding ShowGplCommand}">
+            <TextBlock Text="{l:T About_ShowGpl}" />
+          </Button>
+        </WrapPanel>
+        <TextBox Text="{Binding ShownText, Mode=OneWay}" IsReadOnly="True" TextWrapping="Wrap" FontFamily="Consolas" FontSize="15"
+                 MaxHeight="520" VerticalScrollBarVisibility="Auto" Margin="0,8,0,0" Padding="10"
+                 Visibility="{Binding ShownText, Converter={StaticResource VisibleWhen}}" />
+      </StackPanel>
+    </ScrollViewer>
+  </DataTemplate>
+</ResourceDictionary>

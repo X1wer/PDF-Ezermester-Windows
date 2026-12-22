@@ -1,0 +1,37 @@
+<!-- SPDX-FileCopyrightText: 2026 PDF Ezermester contributors -->
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <UseWPF>true</UseWPF>
+    <AssemblyName>PdfEzermester</AssemblyName>
+    <RootNamespace>PdfEzermester.App</RootNamespace>
+    <AssemblyTitle>PDF Ezermester</AssemblyTitle>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <ApplicationIcon>Assets\PdfEzermester.ico</ApplicationIcon>
+    <!-- The Fluent theme (ThemeMode) is still marked experimental in WPF. -->
+    <NoWarn>$(NoWarn);WPF0001</NoWarn>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(Configuration)' == 'Release'">
+    <!-- One program file with everything in it: nothing else to install. -->
+    <SelfContained>true</SelfContained>
+    <PublishSingleFile>true</PublishSingleFile>
+    <IncludeNativeLibrariesForSelfExtract>true</IncludeNativeLibrariesForSelfExtract>
+    <EnableCompressionInSingleFile>true</EnableCompressionInSingleFile>
+    <DebugType>none</DebugType>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\PdfEzermester.Core\PdfEzermester.Core.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <!-- WithCulture=false: "Strings.en.json" is one embedded file, not an English satellite assembly. -->
+    <EmbeddedResource Include="Localization\Strings.*.json" WithCulture="false" LogicalName="PdfEzermester.App.Localization.%(Filename)%(Extension)" />
+    <EmbeddedResource Include="..\..\THIRD_PARTY_NOTICES.md" LogicalName="PdfEzermester.App.THIRD_PARTY_NOTICES.md" />
+    <EmbeddedResource Include="..\..\LICENSE" LogicalName="PdfEzermester.App.LICENSE" />
+    <Resource Include="Assets\PdfEzermester.png" />
+    <Page Remove="Assets\IconDrawing.xaml" />
+    <None Include="Assets\IconDrawing.xaml" />
+    <None Remove="Assets\PdfEzermester.ico" />
+    <Resource Include="Assets\PdfEzermester.ico" />
+  </ItemGroup>
+</Project>

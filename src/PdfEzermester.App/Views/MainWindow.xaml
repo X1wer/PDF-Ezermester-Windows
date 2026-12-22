@@ -1,0 +1,193 @@
+<!-- SPDX-FileCopyrightText: 2026 PDF Ezermester contributors -->
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<Window x:Class="PdfEzermester.App.Views.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:l="clr-namespace:PdfEzermester.App.Localization"
+        xmlns:vm="clr-namespace:PdfEzermester.App.ViewModels"
+        xmlns:v="clr-namespace:PdfEzermester.App.Views"
+        Title="{Binding Title, StringFormat='{}{0} – PDF Ezermester'}" Width="1180" Height="860" MinWidth="560" MinHeight="480"
+        Icon="/Assets/PdfEzermester.ico" AllowDrop="True"
+        Background="{DynamicResource PeWindowBrush}" Foreground="{DynamicResource PeTextBrush}"
+        FontFamily="Segoe UI" FontSize="18" UseLayoutRounding="True" TextOptions.TextFormattingMode="Ideal">
+  <Window.Resources>
+    <ResourceDictionary>
+      <ResourceDictionary.MergedDictionaries>
+        <ResourceDictionary Source="Templates.xaml" />
+      </ResourceDictionary.MergedDictionaries>
+    </ResourceDictionary>
+  </Window.Resources>
+  <Window.InputBindings>
+    <KeyBinding Key="Escape" Command="{Binding BackCommand}" />
+    <KeyBinding Key="Back" Modifiers="Alt" Command="{Binding BackCommand}" />
+  </Window.InputBindings>
+
+  <Grid x:Name="Root">
+    <Grid.RowDefinitions>
+      <RowDefinition Height="Auto" />
+      <RowDefinition Height="*" />
+      <RowDefinition Height="Auto" />
+    </Grid.RowDefinitions>
+
+    <!-- Title bar -->
+    <Border Background="{DynamicResource PeHeaderBrush}" Padding="14,10">
+      <DockPanel>
+        <Button DockPanel.Dock="Left" Style="{StaticResource HeaderButton}" Command="{Binding BackCommand}" Margin="0,0,8,0"
+                Visibility="{Binding CanGoBack, Converter={StaticResource VisibleWhen}}" AutomationProperties.Name="{l:T Common_Back}"
+                ToolTip="{l:T Common_Back}">
+          <StackPanel Orientation="Horizontal">
+            <TextBlock Style="{StaticResource Glyph}" Text="&#xE72B;" FontSize="24" />
+            <TextBlock Text="{l:T Common_Back}" Margin="10,0,4,0" VerticalAlignment="Center" FontSize="19" />
+          </StackPanel>
+        </Button>
+        <Image DockPanel.Dock="Left" Source="/Assets/PdfEzermester.png" Width="44" Height="44" Margin="4,0,14,0"
+               Visibility="{Binding IsHome, Converter={StaticResource VisibleWhen}}" />
+        <Button DockPanel.Dock="Right" Style="{StaticResource HeaderButton}" Command="{Binding SettingsCommand}"
+                AutomationProperties.Name="{l:T Common_Settings}" ToolTip="{l:T Common_Settings}"
+                Visibility="{Binding IsHome, Converter={StaticResource VisibleWhen}}">
+          <StackPanel Orientation="Horizontal">
+            <TextBlock Style="{StaticResource Glyph}" Text="&#xE713;" FontSize="26" />
+            <TextBlock Text="{l:T Common_Settings}" Margin="10,0,4,0" VerticalAlignment="Center" FontSize="19" />
+          </StackPanel>
+        </Button>
+        <TextBlock Text="{Binding Title}" Foreground="{DynamicResource PeOnHeaderBrush}" FontSize="28" FontWeight="Bold"
+                   VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Margin="6,0" AutomationProperties.HeadingLevel="Level1" />
+      </DockPanel>
+    </Border>
+
+    <!-- The page -->
+    <ContentControl x:Name="PageHost" Grid.Row="1" Content="{Binding Content}" Focusable="False" IsTabStop="False" />
+
+    <!-- The big button of a tool, always at the bottom -->
+    <Border Grid.Row="2" Background="{DynamicResource PeCardBrush}" BorderBrush="{DynamicResource PeSoftBorderBrush}" BorderThickness="0,2,0,0" Padding="20,12"
+            DataContext="{Binding Content}">
+      <Border.Style>
+        <Style TargetType="Border">
+          <Setter Property="Visibility" Value="Collapsed" />
+          <Style.Triggers>
+            <DataTrigger Binding="{Binding ShowsActionBar, FallbackValue=False}" Value="True">
+              <Setter Property="Visibility" Value="Visible" />
+            </DataTrigger>
+          </Style.Triggers>
+        </Style>
+      </Border.Style>
+      <Button Style="{StaticResource BigButton}" Command="{Binding RunCommand}" HorizontalAlignment="Stretch" MaxWidth="760"
+              AutomationProperties.Name="{Binding ActionText}">
+        <StackPanel Orientation="Horizontal">
+          <TextBlock Style="{StaticResource Glyph}" Text="&#xE73E;" FontSize="24" Margin="0,0,14,0" />
+          <TextBlock Text="{Binding ActionText}" VerticalAlignment="Center" />
+        </StackPanel>
+      </Button>
+    </Border>
+
+    <!-- Short messages -->
+    <Border Grid.RowSpan="3" VerticalAlignment="Bottom" HorizontalAlignment="Center" Margin="0,0,0,110" Padding="22,14" CornerRadius="12"
+            Background="{DynamicResource PeTextBrush}" MaxWidth="760" IsHitTestVisible="False"
+            Visibility="{Binding HasToast, Converter={StaticResource VisibleWhen}}">
+      <TextBlock Text="{Binding Toast}" Foreground="{DynamicResource PeWindowBrush}" FontSize="19" TextWrapping="Wrap" />
+    </Border>
+
+    <!-- Please wait -->
+    <Grid Grid.RowSpan="3" Background="{DynamicResource PeOverlayBrush}" Visibility="{Binding IsBusy, Converter={StaticResource VisibleWhen}}">
+      <Border Style="{StaticResource Card}" MinWidth="460" MaxWidth="640" Padding="30" HorizontalAlignment="Center" VerticalAlignment="Center">
+        <StackPanel>
+          <TextBlock Style="{StaticResource Heading}" Text="{Binding BusyText}" Margin="0,0,0,18" FontSize="24" />
+          <ProgressBar Height="22" Minimum="0" Maximum="100" Value="{Binding BusyPercent, Mode=OneWay}" IsIndeterminate="{Binding BusyIndeterminate, Mode=OneWay}" />
+          <Button x:Name="BusyCancel" Style="{StaticResource SecondaryButton}" Command="{Binding CancelBusyCommand}" HorizontalAlignment="Left" Margin="0,22,0,0" MinWidth="180"
+                  Visibility="{Binding BusyCancellable, Converter={StaticResource VisibleWhen}}">
+            <TextBlock Text="{l:T Busy_Cancel}" />
+          </Button>
+        </StackPanel>
+      </Border>
+    </Grid>
+
+    <!-- In-window questions -->
+    <Grid Grid.RowSpan="3" Background="{DynamicResource PeOverlayBrush}" Visibility="{Binding HasDialog, Converter={StaticResource VisibleWhen}}">
+      <Border Style="{StaticResource Card}" DataContext="{Binding Dialog}" MaxWidth="760" MinWidth="520" Margin="24" Padding="30"
+              HorizontalAlignment="Center" VerticalAlignment="Center">
+        <ScrollViewer VerticalScrollBarVisibility="Auto">
+          <StackPanel>
+            <TextBlock Style="{StaticResource Heading}" Text="{Binding Title}" Margin="0,0,0,12" FontSize="26" />
+            <TextBlock Style="{StaticResource Body}" Text="{Binding Text}" Margin="0,0,0,14" Visibility="{Binding Text, Converter={StaticResource VisibleWhen}}" />
+            <TextBlock Style="{StaticResource ErrorText}" Text="{Binding Error}" Margin="0,0,0,12" Visibility="{Binding Error, Converter={StaticResource VisibleWhen}}" />
+            <StackPanel Visibility="{Binding HasInput, Converter={StaticResource VisibleWhen}}" Margin="0,0,0,18">
+              <TextBlock Style="{StaticResource Body}" Text="{Binding InputLabel}" Margin="0,0,0,6" />
+              <TextBox x:Name="DialogText" Style="{StaticResource BigTextBox}" Text="{Binding Input, UpdateSourceTrigger=PropertyChanged}"
+                       Visibility="{Binding HasTextInput, Converter={StaticResource VisibleWhen}}" MinWidth="460"
+                       AcceptsReturn="{Binding IsMultiline}" TextWrapping="Wrap" MinLines="1" MaxHeight="260" VerticalScrollBarVisibility="Auto"
+                       AutomationProperties.Name="{Binding InputLabel}" />
+              <PasswordBox x:Name="DialogPassword" FontSize="20" MinHeight="50" Padding="10,6" VerticalContentAlignment="Center" MinWidth="460"
+                           Visibility="{Binding IsPassword, Converter={StaticResource VisibleWhen}}" PasswordChanged="OnPasswordChanged"
+                           AutomationProperties.Name="{Binding InputLabel}" />
+            </StackPanel>
+            <ItemsControl x:Name="DialogChoices" ItemsSource="{Binding Choices}" Visibility="{Binding HasChoices, Converter={StaticResource VisibleWhen}}" Margin="0,0,0,14"
+                          Focusable="False">
+              <ItemsControl.ItemsPanel>
+                <ItemsPanelTemplate>
+                  <v:TilePanel ItemMinWidth="250" MaxColumns="2" Spacing="10" />
+                </ItemsPanelTemplate>
+              </ItemsControl.ItemsPanel>
+              <ItemsControl.ItemTemplate>
+                <DataTemplate>
+                  <Button Style="{StaticResource SecondaryButton}" Command="{Binding Command}" HorizontalContentAlignment="Left" MinHeight="58" Margin="0">
+                    <TextBlock Text="{Binding Text}" FontSize="20" TextWrapping="Wrap" />
+                  </Button>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+            <WrapPanel>
+              <Button x:Name="DialogYes" Command="{Binding YesCommand}" Margin="0,0,14,10" MinWidth="200" IsDefault="{Binding HasYes}"
+                      Visibility="{Binding HasYes, Converter={StaticResource VisibleWhen}}">
+                <Button.Style>
+                  <Style TargetType="Button" BasedOn="{StaticResource BigButton}">
+                    <Style.Triggers>
+                      <DataTrigger Binding="{Binding IsDanger}" Value="True">
+                        <Setter Property="Background" Value="{DynamicResource PeCriticalBrush}" />
+                      </DataTrigger>
+                    </Style.Triggers>
+                  </Style>
+                </Button.Style>
+                <TextBlock Text="{Binding YesText}" TextWrapping="Wrap" />
+              </Button>
+              <Button x:Name="DialogNo" Style="{StaticResource SecondaryButton}" Command="{Binding NoCommand}" MinHeight="62" MinWidth="160" IsCancel="True"
+                      Visibility="{Binding HasNo, Converter={StaticResource VisibleWhen}}">
+                <TextBlock Text="{Binding NoText}" FontSize="20" />
+              </Button>
+            </WrapPanel>
+          </StackPanel>
+        </ScrollViewer>
+      </Border>
+    </Grid>
+
+    <!-- Signature pad -->
+    <Grid Grid.RowSpan="3" Background="{DynamicResource PeOverlayBrush}" Visibility="{Binding HasSignature, Converter={StaticResource VisibleWhen}}">
+      <Border Style="{StaticResource Card}" DataContext="{Binding Signature}" MaxWidth="900" Margin="24" Padding="26"
+              HorizontalAlignment="Center" VerticalAlignment="Center">
+        <StackPanel>
+          <TextBlock Style="{StaticResource Heading}" Text="{l:T Signature_Title}" Margin="0,0,0,8" FontSize="26" />
+          <TextBlock Style="{StaticResource Body}" Text="{l:T Signature_Hint}" Margin="0,0,0,12" />
+          <Border BorderBrush="{DynamicResource PeBorderBrush}" BorderThickness="2" Background="White" Width="760" Height="300">
+            <Grid>
+              <Line X1="50" X2="710" Y1="220" Y2="220" Stroke="#FFBDBDBD" StrokeThickness="2" IsHitTestVisible="False" />
+              <InkCanvas x:Name="SignatureInk" Background="Transparent" Cursor="Pen" />
+            </Grid>
+          </Border>
+          <CheckBox Style="{StaticResource ChoiceCheck}" IsChecked="{Binding Remember}" Margin="0,14,0,10">
+            <TextBlock Text="{l:T Signature_Remember}" TextWrapping="Wrap" />
+          </CheckBox>
+          <WrapPanel>
+            <Button Style="{StaticResource BigButton}" Click="OnSignatureDone" Margin="0,0,14,10">
+              <TextBlock Text="{l:T Signature_Done}" />
+            </Button>
+            <Button Style="{StaticResource SecondaryButton}" Click="OnSignatureClear" MinHeight="62">
+              <TextBlock Text="{l:T Signature_Clear}" FontSize="20" />
+            </Button>
+            <Button Style="{StaticResource SecondaryButton}" Command="{Binding CancelCommand}" MinHeight="62" IsCancel="True">
+              <TextBlock Text="{l:T Common_Cancel}" FontSize="20" />
+            </Button>
+          </WrapPanel>
+        </StackPanel>
+      </Border>
+    </Grid>
+  </Grid>
+</Window>

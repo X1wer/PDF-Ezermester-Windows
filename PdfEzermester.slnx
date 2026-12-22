@@ -1,0 +1,9 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/PdfEzermester.Core/PdfEzermester.Core.csproj" />
+    <Project Path="src/PdfEzermester.App/PdfEzermester.App.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/PdfEzermester.Tests/PdfEzermester.Tests.csproj" />
+  </Folder>
+</Solution>

@@ -1,0 +1,29 @@
+<!-- SPDX-FileCopyrightText: 2026 PDF Ezermester contributors -->
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<!-- The PDF Ezermester symbol: a page with lines of text and a wrench across its corner, on a dark teal square.
+     The same drawing as the Android app's icon (108-unit grid, cut to 18..90). tools/make_icon.ps1 renders the
+     .ico and .png files from it. -->
+<DrawingGroup xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation">
+  <DrawingGroup.Transform>
+    <TranslateTransform X="-18" Y="-18" />
+  </DrawingGroup.Transform>
+  <GeometryDrawing Brush="#FF0B4F6C" Geometry="M30,18 L78,18 A12,12 0 0 1 90,30 L90,78 A12,12 0 0 1 78,90 L30,90 A12,12 0 0 1 18,78 L18,30 A12,12 0 0 1 30,18 Z" />
+  <GeometryDrawing Brush="#FFFFFFFF" Geometry="M30,24 L60,24 L74,38 L74,84 L30,84 Z">
+    <GeometryDrawing.Pen>
+      <Pen Brush="#FF0A3A50" Thickness="1.5" LineJoin="Round" />
+    </GeometryDrawing.Pen>
+  </GeometryDrawing>
+  <GeometryDrawing Brush="#FFCFDCE3" Geometry="M60,24 L60,38 L74,38 Z">
+    <GeometryDrawing.Pen>
+      <Pen Brush="#FF0A3A50" Thickness="1.5" LineJoin="Round" />
+    </GeometryDrawing.Pen>
+  </GeometryDrawing>
+  <GeometryDrawing Brush="#FF7FA3B5" Geometry="M36,34 L54,34 L54,38 L36,38 Z M36,44 L68,44 L68,48 L36,48 Z M36,54 L68,54 L68,58 L36,58 Z M36,64 L56,64 L56,68 L36,68 Z" />
+  <GeometryDrawing Geometry="M58,66 L80,88">
+    <GeometryDrawing.Pen>
+      <Pen Brush="#FFF08A00" Thickness="8" StartLineCap="Round" EndLineCap="Round" />
+    </GeometryDrawing.Pen>
+  </GeometryDrawing>
+  <GeometryDrawing Brush="#FFF08A00" Geometry="M52,48 A13,13 0 1 1 52,74 A13,13 0 1 1 52,48 Z" />
+  <GeometryDrawing Brush="#FFFFFFFF" Geometry="M42,53 L48,47 L57,56 L51,62 Z" />
+</DrawingGroup>
