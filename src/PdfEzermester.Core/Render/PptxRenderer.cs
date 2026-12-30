@@ -20,8 +20,9 @@ internal static class PptxRenderer
         ["accent5"] = "accent5", ["accent6"] = "accent6", ["hlink"] = "hlink", ["folHlink"] = "folHlink",
     };
 
-    public static void Render(string input, string output, Progress progress, CancellationToken ct)
+    public static void Render(string input, string output, Progress progress, CancellationToken ct, FontSet? fonts = null)
     {
+        fonts ??= new FontSet();
         using var pkg = OoxmlPackage.OpenChecked(input);
         var pres = new PptxReader(pkg).Read(ct);
         progress(0.1);
@@ -31,7 +32,6 @@ internal static class PptxRenderer
             throw new OfficeException(OfficeProblem.Empty, "no visible slide");
         }
         using var pictures = new PictureCache(part => pkg.Bytes(part));
-        var fonts = new FontSet();
         using var pdf = new PdfOutput(Path.GetFileNameWithoutExtension(input));
         for (var i = 0; i < visible.Count; i++)
         {

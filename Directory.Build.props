@@ -3,7 +3,7 @@
 <Project>
   <PropertyGroup>
     <!-- The single source of the app version (the release script reads it from here). -->
-    <Version>1.0.0</Version>
+    <Version>1.0.1</Version>
     <Product>PDF Ezermester</Product>
     <Company>PDF Ezermester contributors</Company>
     <Copyright>Copyright 2026 PDF Ezermester contributors. GPL-3.0-or-later.</Copyright>

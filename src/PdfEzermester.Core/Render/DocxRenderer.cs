@@ -12,13 +12,14 @@ namespace PdfEzermester.Core.Render;
 /// <summary>Word to PDF: lays the paragraphs and tables out on pages.</summary>
 internal sealed class DocxRenderer
 {
-    public static void Render(string input, string output, Progress progress, CancellationToken ct)
+    public static void Render(string input, string output, Progress progress, CancellationToken ct, FontSet? fonts = null)
     {
+        fonts ??= new FontSet();
         using var pkg = OoxmlPackage.OpenChecked(input);
         var doc = new DocxReader(pkg).Read(ct);
         progress(0.15);
         using var pictures = new PictureCache(part => pkg.Bytes(part));
-        var engine = new Engine(doc, pictures, new FontSet(), ct);
+        var engine = new Engine(doc, pictures, fonts, ct);
         var pages = engine.Layout(f => progress(0.15 + f * 0.45));
         using var pdf = new PdfOutput(Path.GetFileNameWithoutExtension(input));
         for (var i = 0; i < pages.Count; i++)

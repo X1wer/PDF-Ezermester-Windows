@@ -54,6 +54,9 @@ internal sealed class Face
 
     public Typeface Typeface { get; }
 
+    /// <summary>The font file the face was loaded from.</summary>
+    public Uri Source => _glyphs.FontUri;
+
     public bool Bold { get; }
 
     public bool Italic { get; }
@@ -151,7 +154,8 @@ internal sealed class Face
 /// <summary>
 /// The installed fonts for the font names of Office documents. A name that is not installed gets a similar font
 /// (Aptos → Calibri, serif names → Times New Roman, and so on); characters a font lacks are drawn with a font that has
-/// them (Segoe UI, Segoe UI Symbol, Segoe UI Emoji, …), so nothing crashes on unusual text.
+/// them (Segoe UI, Segoe UI Symbol, Segoe UI Emoji, …), so nothing crashes on unusual text. A name that is really a place
+/// (a path or an address) counts as not installed: a document cannot make the program load anything from elsewhere.
 /// </summary>
 internal sealed class FontSet
 {
@@ -169,6 +173,9 @@ internal sealed class FontSet
     private readonly Dictionary<(string, bool, bool), Face> _faces = [];
     private readonly Dictionary<(string, bool, bool), Face?> _exact = [];
     private readonly Dictionary<(int, bool, bool), Face?> _fallback = [];
+
+    /// <summary>Every face loaded so far.</summary>
+    public IEnumerable<Face> Loaded => _exact.Values.OfType<Face>();
 
     /// <summary>The installed face for a document's font name (null: the body font).</summary>
     public Face Get(string? name, bool bold, bool italic)
@@ -241,12 +248,33 @@ internal sealed class FontSet
         return face;
     }
 
+    /// <summary>
+    /// Whether a name can only mean an installed font. For Windows a font name can also be a place, "C:\folder\#Name" or
+    /// "\\server\share\#Name", and it would load the font from there, even over the network: a document must never be able
+    /// to do that.
+    /// </summary>
+    private static bool IsPlain(string name) =>
+        !string.IsNullOrWhiteSpace(name) && name.Length <= 100 && !name.AsSpan().ContainsAny("/\\:#");
+
+    /// <summary>
+    /// The only way from a name to Windows' fonts, for names out of documents and out of font files alike. Null when the
+    /// name is not plain or not installed.
+    /// </summary>
+    private static (Typeface Typeface, GlyphTypeface Glyphs)? Installed(string name, FontStyle style, FontWeight weight, FontStretch stretch)
+    {
+        if (!IsPlain(name))
+        {
+            return null;
+        }
+        var typeface = new Typeface(new FontFamily(name), style, weight, stretch);
+        return typeface.TryGetGlyphTypeface(out var glyphs) ? (typeface, glyphs) : null;
+    }
+
     private static Face? Resolve(string name, bool bold, bool italic)
     {
         var style = italic ? FontStyles.Italic : FontStyles.Normal;
         var weight = bold ? FontWeights.Bold : FontWeights.Normal;
-        var typeface = new Typeface(new FontFamily(name), style, weight, FontStretches.Normal);
-        if (!typeface.TryGetGlyphTypeface(out var glyphs))
+        if (Installed(name, style, weight, FontStretches.Normal) is not var (typeface, glyphs))
         {
             return null;
         }
@@ -257,8 +285,7 @@ internal sealed class FontSet
             var families = new[] { name }.Concat(glyphs.FamilyNames.Values).Concat(glyphs.Win32FamilyNames.Values).Distinct();
             foreach (var family in families)
             {
-                var t2 = new Typeface(new FontFamily(family), style, weight, glyphs.Stretch);
-                if (t2.TryGetGlyphTypeface(out var g2) && Matches(g2, bold, italic) && Covers(g2, glyphs))
+                if (Installed(family, style, weight, glyphs.Stretch) is var (t2, g2) && Matches(g2, bold, italic) && Covers(g2, glyphs))
                 {
                     typeface = t2;
                     glyphs = g2;

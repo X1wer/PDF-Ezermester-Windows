@@ -18,8 +18,9 @@ internal static class XlsxRenderer
     /// <summary>At most this many cells are drawn per sheet; the rest of a huge sheet is left out.</summary>
     private const long MaxCells = 2_000_000;
 
-    public static void Render(string input, string output, ExcelOptions options, Progress progress, CancellationToken ct)
+    public static void Render(string input, string output, ExcelOptions options, Progress progress, CancellationToken ct, FontSet? fonts = null)
     {
+        fonts ??= new FontSet();
         using var pkg = OoxmlPackage.OpenChecked(input);
         var reader = new XlsxReader(pkg);
         var wb = reader.Workbook();
@@ -30,7 +31,6 @@ internal static class XlsxRenderer
         {
             throw new OfficeException(OfficeProblem.Empty, "no visible sheet");
         }
-        var fonts = new FontSet();
         using var pdf = new PdfOutput(Path.GetFileNameWithoutExtension(input));
         for (var i = 0; i < visible.Count; i++)
         {

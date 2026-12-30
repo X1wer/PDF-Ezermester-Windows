@@ -24,6 +24,24 @@ internal static class OoxmlBuilder
         }
     }
 
+    /// <summary>Rewrites one part of a finished file (null: the part does not exist yet).</summary>
+    public static void Edit(string path, string part, Func<string?, string> change)
+    {
+        using var zip = ZipFile.Open(path, ZipArchiveMode.Update);
+        var old = zip.GetEntry(part);
+        string? text = null;
+        if (old is not null)
+        {
+            using (var reader = new StreamReader(old.Open(), Encoding.UTF8))
+            {
+                text = reader.ReadToEnd();
+            }
+            old.Delete();
+        }
+        using var writer = new StreamWriter(zip.CreateEntry(part).Open(), new UTF8Encoding(false));
+        writer.Write(change(text));
+    }
+
     private static string Rels(params (string Id, string Type, string Target)[] rels)
     {
         var sb = new StringBuilder(Head).Append($"<Relationships xmlns=\"{RelNs}\">");
